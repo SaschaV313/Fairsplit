@@ -32,7 +32,7 @@ final class SessionAuth
 
     public function user(Request $request): array
     {
-        $token=$request->cookies[Env::get('SESSION_COOKIE','fairshare_session')]??'';if(!is_string($token)||$token==='')Response::error('unauthenticated','Anmeldung erforderlich.',401);
+        $token=$request->cookies[Env::get('SESSION_COOKIE','fairsplit_session')]??'';if(!is_string($token)||$token==='')Response::error('unauthenticated','Anmeldung erforderlich.',401);
         $stmt=$this->db->prepare('SELECT u.id,u.email,u.display_name,s.csrf_token_hash FROM user_sessions s JOIN users u ON u.id=s.user_id WHERE s.id=? AND s.expires_at>UTC_TIMESTAMP(6) AND u.deleted_at IS NULL');$stmt->execute([hash('sha256',$token)]);$user=$stmt->fetch();
         if(!$user)Response::error('unauthenticated','Sitzung ist abgelaufen.',401);
         $this->db->prepare('UPDATE user_sessions SET last_seen_at=UTC_TIMESTAMP(6) WHERE id=?')->execute([hash('sha256',$token)]);
@@ -46,14 +46,14 @@ final class SessionAuth
 
     public function logout(Request $request): array
     {
-        $token=$request->cookies[Env::get('SESSION_COOKIE','fairshare_session')]??'';if(is_string($token)&&$token!=='')$this->db->prepare('DELETE FROM user_sessions WHERE id=?')->execute([hash('sha256',$token)]);
-        setcookie(Env::get('SESSION_COOKIE','fairshare_session'),'',['expires'=>time()-3600,'path'=>'/','secure'=>true,'httponly'=>true,'samesite'=>'Lax']);return ['data'=>['loggedOut'=>true]];
+        $token=$request->cookies[Env::get('SESSION_COOKIE','fairsplit_session')]??'';if(is_string($token)&&$token!=='')$this->db->prepare('DELETE FROM user_sessions WHERE id=?')->execute([hash('sha256',$token)]);
+        setcookie(Env::get('SESSION_COOKIE','fairsplit_session'),'',['expires'=>time()-3600,'path'=>'/','secure'=>true,'httponly'=>true,'samesite'=>'Lax']);return ['data'=>['loggedOut'=>true]];
     }
 
     private function createSession(string $userId,array $user):array
     {
         $token=rtrim(strtr(base64_encode(random_bytes(32)),'+/','-_'),'=');$csrf=rtrim(strtr(base64_encode(random_bytes(32)),'+/','-_'),'=');$ttl=(int)Env::get('SESSION_TTL_SECONDS','2592000');
         $stmt=$this->db->prepare('INSERT INTO user_sessions (id,user_id,csrf_token_hash,expires_at) VALUES (?,?,?,DATE_ADD(UTC_TIMESTAMP(6),INTERVAL ? SECOND))');$stmt->execute([hash('sha256',$token),$userId,hash('sha256',$csrf),$ttl]);
-        setcookie(Env::get('SESSION_COOKIE','fairshare_session'),$token,['expires'=>time()+$ttl,'path'=>'/','secure'=>Env::get('APP_ENV','production')!=='local','httponly'=>true,'samesite'=>'Lax']);return ['data'=>['user'=>$user,'csrfToken'=>$csrf]];
+        setcookie(Env::get('SESSION_COOKIE','fairsplit_session'),$token,['expires'=>time()+$ttl,'path'=>'/','secure'=>Env::get('APP_ENV','production')!=='local','httponly'=>true,'samesite'=>'Lax']);return ['data'=>['user'=>$user,'csrfToken'=>$csrf]];
     }
 }
